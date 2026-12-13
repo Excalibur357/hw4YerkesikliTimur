@@ -53,4 +53,60 @@ ip -brief address
 terraform destroy
 ```
 
-Скриншоты выполнения находятся в папке screenshots.
+
+## Балансировщик
+
+Созданы две ВМ с HTTP-серверами на Python. Серверы запускаются автоматически через cloud-init
+
+- Балансировщик 94.131.92.112
+- hw4-backend-1 10.10.0.26
+- hw4-backend-2 10.10.0.34
+
+Backend-ВМ не имеют публичных IP. HTTP-доступ разрешён только через балансировщик, SSH через административную ВМ
+
+## Схема
+
+```mermaid
+graph TD
+    A[Клиент] --> B[Балансировщик]
+    B --> C[hw4-backend-1]
+    B --> D[hw4-backend-2]
+    E[hw4-vm-1] -->|SSH| C
+    E -->|SSH| D
+```
+
+## Балансировка
+
+```bash
+for i in {1..20}; do curl http://$(terraform output -raw balancer_ip); done
+```
+
+Получены ответы от обеих ВМ
+
+## Проверка отказа
+
+```bash
+sudo systemctl stop hw4-web.service
+systemctl is-active hw4-web.service
+```
+
+Первая ВМ перешла в состояние UNHEALTHY. Все 20 запросов обработала вторая ВМ
+
+После проверки сервис восстановлен
+
+```bash
+sudo systemctl start hw4-web.service
+```
+
+## Проверка доступа
+
+На административной ВМ выполнены команды
+
+```bash
+curl --connect-timeout 5 http://10.10.0.26
+curl --connect-timeout 5 http://10.10.0.34
+```
+
+Оба подключения завершились по тайм-ауту
+
+Вся инфраструктура создана через Terraform. Скриншоты находятся в папке screenshots
